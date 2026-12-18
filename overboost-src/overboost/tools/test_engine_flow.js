@@ -231,8 +231,10 @@ function newEngine(opts) {
         // conditions not met: moving / not in P -> no write
         const a = makeX({ car: { speed: 30 } }); await a.x.refresh(); await a.x.requestOff(); await a.x.requestOff();
         eq(writes(a.e), [], 'moving: no write'); ok(/stationary/i.test(a.x.note), a.x.note);
-        const b = makeX({ car: { stage: 'D' } }); await b.x.refresh(); await b.x.requestOff(); await b.x.requestOff();
-        eq(writes(b.e), [], 'selector not in P: no write');
+        const b = makeX({ car: { stage: 'R' } }); await b.x.refresh(); await b.x.requestOff(); await b.x.requestOff();
+        eq(writes(b.e), [], 'selector in R: no write (0F2850 takes P or D, not R/N, #318)');
+        const b2 = makeX({ car: { stage: 'D' } }); await b2.x.refresh(); await b2.x.requestOff(); await b2.x.requestOff();
+        eq(writes(b2.e), ['db e1 00'], 'selector in D on 0F2850: write goes (P or D accepted, #318)');
         const c = makeX({ car: { demo: true } }); await c.x.refresh(); await c.x.requestOff(); await c.x.requestOff();
         eq(writes(c.e), [], 'demo data never counts');
         // a DSC refusal is shown, nothing else is sent
