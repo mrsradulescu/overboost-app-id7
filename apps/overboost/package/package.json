@@ -1,6 +1,6 @@
 {
   "name": "overboost",
-  "version": "1.7.4",
+  "version": "1.7.5",
   "description": "M Vitals, Drag Timer, Fault Scanner and Engine Config in one app",
   "main": "javascript/runner.js",
   "private": false,

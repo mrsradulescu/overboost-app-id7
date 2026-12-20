@@ -29,7 +29,16 @@ mgu.run({
         const link = { get available() { return !!(st && st.diag && st.diag.available); }, get diag() { return st && st.diag; } };
         const xdrive = engine ? new XDriveControl({ settings, log: ctx.log, spec: ctx.spec, armed: () => !!st.armed }, { data: () => engine.carData() }) : null;
         // the cruise Cancel key held 4 s: 2WD off / back on, its own setting, only with 2WD on (same gate as the page's buttons)
-        const hold = engine ? new CancelHold(ctx, { fire: () => xdrive.triggerToggle().then(repaint), armed: () => xdrive.enabled, link }) : null;
+        const flapCycle = ['OEM', 'OPEN', 'CLOSED'];
+        const cycleFlap = () => auto.press(flapCycle[(flapCycle.indexOf(auto.selected()) + 1 + flapCycle.length) % flapCycle.length]);
+        const wheelTarget = () => (settings.get('wheelTarget') === 'flap' ? 'flap' : 'xdrive');
+        const hold = engine ? new CancelHold(ctx, {
+            fire: () => Promise.resolve(wheelTarget() === 'flap' ? cycleFlap() : xdrive.triggerToggle()).then(repaint),
+            armed: () => (wheelTarget() === 'flap' ? true : xdrive.enabled),
+            actionLabel: () => (wheelTarget() === 'flap' ? 'the next exhaust mode (OEM / Open / Close)' : '2WD off / on'),
+            target: wheelTarget,
+            link,
+        }) : null;
         let linkWas = false;
         const repaint = () => render().catch((e) => ctx.log.error('repaint', e));
 
@@ -38,7 +47,9 @@ mgu.run({
             st.armed = settings.get('arm') === 'on';
             st.platform = settings.get('tuner') === 'mhd' ? 'mhd' : 'stock';
         };
-        const pages = () => ['Exhaust Flap'].concat(xdrive && xdrive.enabled ? ['2WD'] : [], ['Sport Modes'], st && st.platform === 'mhd' ? ['Engine Map', 'Max Cooling'] : [], ['Ethanol']);
+        const pages = () => ['Exhaust Flap'].concat(xdrive && xdrive.enabled ? ['2WD'] : [],
+            hold && settings.get('xdriveWheel') !== 'off' ? ['Wheel'] : [],
+            ['Sport Modes'], st && st.platform === 'mhd' ? ['Engine Map', 'Max Cooling'] : [], ['Ethanol']);
         const okOf = (v) => (v === true ? 'confirmed' : null);
         // a press: repaint at once ("Sending ..."), again with the DME's answer
         const act = (fn) => () => { const p = fn(); repaint(); return Promise.resolve(p).then(repaint).catch((e) => ctx.log.error('action', e)); };
@@ -93,8 +104,8 @@ mgu.run({
                 const r = xdrive.tick();             // DBE1 read now and then, only on this page
                 if (r) r.then(repaint, (e) => ctx.log.error('xdrive', e));
                 v.xdrive = xdrive.view();
-                v.xdrive.wheel = hold.view();
             }
+            if (page === 'Wheel' && hold) v.wheel = hold.view();
             const tg = target(v);
             angle += (tg - angle) * 0.25;
             if (Math.abs(tg - angle) < 0.003) angle = tg;
